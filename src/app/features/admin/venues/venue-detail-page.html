@@ -1,0 +1,273 @@
+<app-load-state [resource]="res" [hasData]="!!v()">
+  @if (v(); as v) {
+    <app-page-header [title]="v.name" [back]="{ label: 'Stadionlar', link: '/admin/venues' }">
+      <div meta class="meta">
+        <app-status-chip kind="venue" [value]="v.status" />
+        <app-status-chip kind="plan" [value]="v.plan" />
+        @if (v.premiumUntil) {
+          <span class="muted small">PREMIUM {{ v.premiumUntil | dt: 'date' }} gacha</span>
+        }
+        <span class="muted small"
+          >{{ v.city?.name ?? '—' }}{{ v.district ? ', ' + v.district : '' }} · /{{ v.slug }}</span
+        >
+      </div>
+      @if (v.status === 'PENDING_REVIEW') {
+        <button mat-flat-button [disabled]="actions.busy()" (click)="act('approve')">
+          <mat-icon>check</mat-icon> Tasdiqlash
+        </button>
+        <button mat-stroked-button [disabled]="actions.busy()" (click)="act('reject')">
+          <mat-icon>close</mat-icon> Rad etish
+        </button>
+      }
+      @if (v.status === 'APPROVED') {
+        <button mat-stroked-button [disabled]="actions.busy()" (click)="act('premium')">
+          <mat-icon>workspace_premium</mat-icon> PREMIUM
+        </button>
+        <button
+          mat-stroked-button
+          class="danger"
+          [disabled]="actions.busy()"
+          (click)="act('block')"
+        >
+          <mat-icon>block</mat-icon> Bloklash
+        </button>
+      }
+      @if (v.status === 'BLOCKED') {
+        <button mat-stroked-button [disabled]="actions.busy()" (click)="act('unblock')">
+          <mat-icon>lock_open</mat-icon> Blokdan chiqarish
+        </button>
+      }
+    </app-page-header>
+
+    @if (v.rejectReason && (v.status === 'REJECTED' || v.status === 'BLOCKED')) {
+      <p class="reason" role="note">
+        <mat-icon aria-hidden="true">info</mat-icon> Sabab: {{ v.rejectReason }}
+      </p>
+    }
+
+    <div class="info-grid">
+      <section class="panel">
+        <h2>Owner</h2>
+        <app-person-cell [person]="v.owner" />
+        @if (v.staff.length) {
+          <h3>Xodimlar</h3>
+          @for (s of v.staff; track s.id) {
+            <app-person-cell [person]="s" />
+          }
+        }
+      </section>
+      <section class="panel">
+        <h2>Profil — {{ v.completeness }}%</h2>
+        <dl>
+          <dt>Orientir</dt>
+          <dd>{{ v.landmarkText }}</dd>
+          <dt>Telefonlar</dt>
+          <dd>
+            @for (p of v.phones; track p) {
+              <a [href]="'tel:' + p">{{ p | phone }}</a>{{ $last ? '' : ', ' }}
+            } @empty {
+              —
+            }
+          </dd>
+          <dt>Rasmlar</dt>
+          <dd>{{ v.photos }}</dd>
+          <dt>Lokatsiya</dt>
+          <dd>
+            @if (v.location; as l) {
+              <a
+                [href]="'https://maps.google.com/?q=' + l.lat + ',' + l.lng"
+                target="_blank"
+                rel="noopener"
+                >Xaritada</a
+              >
+            } @else {
+              —
+            }
+          </dd>
+          <dt>Qulayliklar</dt>
+          <dd>{{ v.amenities.join(', ') || '—' }}</dd>
+          <dt>Qo‘shilgan</dt>
+          <dd>{{ v.createdAt | dt }}</dd>
+          <dt>Tasdiqlangan</dt>
+          <dd>{{ v.approvedAt | dt }}</dd>
+        </dl>
+        @if (v.description) {
+          <p class="small">{{ v.description }}</p>
+        }
+      </section>
+      <section class="panel">
+        <h2>Hozir</h2>
+        <div class="mini-kpis">
+          <app-kpi-card
+            label="Javob kutmoqda"
+            [value]="'' + v.pendingNow"
+            link="/admin/bookings"
+            [linkQuery]="{
+              venueId: v.id,
+              status: 'PENDING',
+              allTime: 'true',
+              sort: 'expiresAt',
+              order: 'asc',
+            }"
+          />
+          <app-kpi-card
+            label="Kelgusi bandlovlar"
+            [value]="'' + v.futureActiveBookings"
+            link="/admin/bookings"
+            [linkQuery]="{
+              venueId: v.id,
+              status: 'CONFIRMED',
+              allTime: 'true',
+              dateField: 'start',
+              sort: 'start',
+              order: 'asc',
+            }"
+          />
+          <app-kpi-card
+            label="Doimiy bronlar"
+            [value]="'' + v.standingActive"
+            link="/admin/standing"
+            [linkQuery]="{ venueId: v.id, status: 'ACTIVE' }"
+          />
+          <app-kpi-card
+            label="Reyting"
+            [value]="v.rating.count ? (v.rating.average | num: 1) + ' ★' : '—'"
+            [hint]="v.rating.count + ' sharh'"
+            link="/admin/reviews"
+            [linkQuery]="{ venueId: v.id }"
+          />
+        </div>
+      </section>
+    </div>
+
+    <app-filter-bar
+      [city]="false"
+      [from]="filter.from()"
+      [to]="filter.to()"
+      (periodChange)="filter.setPeriod($event)"
+    />
+
+    <h2 class="section">So‘rovlar va Owner munosabati</h2>
+    <app-funnel-summary [funnel]="v.requests" [scope]="scope()" [period]="period()" />
+
+    <div class="kpis">
+      <app-kpi-card
+        label="O‘yinlar"
+        [value]="'' + v.games.total"
+        [hint]="
+          'So‘rov ' +
+          v.games.byOrigin.REQUEST +
+          ' · qo‘lda ' +
+          v.games.byOrigin.MANUAL +
+          ' · doimiy ' +
+          v.games.byOrigin.STANDING
+        "
+      />
+      <app-kpi-card
+        label="Daromad"
+        [value]="compact(v.games.revenue)"
+        [hint]="v.games.revenue | money"
+      />
+      <app-kpi-card
+        label="Kelmadi"
+        [value]="'' + v.games.noShow"
+        better="down"
+        [hint]="'O‘ynaldi: ' + v.games.completed"
+      />
+    </div>
+
+    <div class="charts">
+      @if (requestsChart(); as c) {
+        <app-chart-card
+          class="span-2"
+          title="So‘rovlar kunlar bo‘yicha"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+      @if (gamesChart(); as c) {
+        <app-chart-card
+          title="O‘yinlar"
+          subtitle="Kunlik, o‘yin sanasi bo‘yicha"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+      @if (heatChart(); as c) {
+        <app-chart-card
+          title="Gavjum soatlar"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+    </div>
+
+    <div class="info-grid">
+      <section class="panel">
+        <h2>Maydonlar ({{ v.pitchList.length }})</h2>
+        <table class="simple">
+          <thead>
+            <tr>
+              <th>Nomi</th>
+              <th>Format</th>
+              <th>Qoplama</th>
+              <th>Holat</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of v.pitchList; track p.id) {
+              <tr>
+                <td>{{ p.name }}</td>
+                <td>
+                  {{ p.format ?? '—' }}{{ p.indoor ? ' · yopiq' : ''
+                  }}{{ p.lighting ? ' · chiroq' : '' }}
+                </td>
+                <td>{{ p.surface ?? '—' }}</td>
+                <td>{{ p.status }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+      <section class="panel">
+        <h2>Obuna tarixi</h2>
+        <table class="simple">
+          <thead>
+            <tr>
+              <th>Tarif</th>
+              <th>Davr</th>
+              <th>Manba</th>
+              <th>Kim</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of v.subscriptionHistory; track s.startsAt) {
+              <tr>
+                <td>{{ s.plan }}</td>
+                <td>{{ s.startsAt | dt: 'date' }} — {{ s.endsAt | dt: 'date' }}</td>
+                <td>{{ sourceText(s.source) }}</td>
+                <td><app-person-cell [person]="s.activatedBy" [compact]="true" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="muted">Obuna bo‘lmagan</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <p class="links">
+      <a mat-button routerLink="/admin/bookings" [queryParams]="{ venueId: v.id }"
+        ><mat-icon>event_note</mat-icon> Barcha bandlovlar</a
+      >
+      <a mat-button routerLink="/admin/lineups" [queryParams]="{ venueId: v.id }"
+        ><mat-icon>diversity_3</mat-icon> E’lonlar</a
+      >
+    </p>
+  }
+</app-load-state>

@@ -1,0 +1,120 @@
+@use '@angular/material' as mat;
+
+/*
+ * Material 3 mavzusi. `color-scheme` (ThemeService) yorug'/qorong'ini almashtiradi —
+ * barcha --mat-sys-* tokenlari light-dark() orqali o'zi moslashadi.
+ */
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+
+  /* Ma'no ranglari (status) — dataviz status palitrasi; doim matn/ikonka bilan birga */
+  --app-good: #0aac23;
+  --app-warn: #fbb315;
+  --app-bad: #dc3c3d;
+  --app-info: #257de0;
+  --app-good-bg: light-dark(#e6f6e8, #10301a);
+  --app-warn-bg: light-dark(#fff4d6, #3a2e0c);
+  --app-bad-bg: light-dark(#fde8e8, #3d1616);
+  --app-info-bg: light-dark(#e3effc, #102a4a);
+  --app-good-text: light-dark(#006c10, #53c556);
+  --app-bad-text: light-dark(#c0292a, #f08080);
+  --app-chart-surface: light-dark(#ffffff, #191919);
+}
+
+body {
+  margin: 0;
+  font-family:
+    Roboto,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+/* Admin jadvallari: umumiy ko'rinish */
+.table-card {
+  border-radius: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  overflow: hidden;
+  background: var(--mat-sys-surface);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table.mat-mdc-table {
+  font-variant-numeric: tabular-nums;
+
+  th.mat-mdc-header-cell {
+    white-space: nowrap;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  td.num,
+  th.num {
+    text-align: right;
+  }
+
+  tr.clickable {
+    cursor: pointer;
+  }
+
+  tr.clickable:hover td {
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  tr.clickable:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.small {
+  font: var(--mat-sys-body-small);
+}
+
+.bad-text {
+  color: var(--app-bad-text);
+  font-weight: 500;
+}
+
+.good-text {
+  color: var(--app-good-text);
+  font-weight: 500;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .mat-icon {
+    forced-color-adjust: auto;
+  }
+}

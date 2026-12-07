@@ -1,0 +1,332 @@
+<app-page-header title="Umumiy ko‘rinish" [subtitle]="periodText()">
+  <button mat-stroked-button (click)="reloadAll()"><mat-icon>refresh</mat-icon> Yangilash</button>
+</app-page-header>
+
+<app-filter-bar
+  [from]="filter.from()"
+  [to]="filter.to()"
+  [cityId]="filter.cityId()"
+  (periodChange)="filter.setPeriod($event)"
+  (cityChange)="filter.setCity($event)"
+/>
+
+<!-- Diqqat talab qiladi: davrga bog'liq emas, hozirgi holat -->
+@if (attention(); as a) {
+  @if (attentionCount() > 0) {
+    <section class="attention" aria-labelledby="att-title">
+      <h2 id="att-title">
+        <mat-icon aria-hidden="true">priority_high</mat-icon> Diqqat talab qiladi
+      </h2>
+      <div class="att-grid">
+        @if (a.pendingVenues.length) {
+          <div class="att-card">
+            <h3>Ko‘rib chiqilishi kerak: {{ a.pendingVenues.length }} ta stadion</h3>
+            <ul>
+              @for (v of a.pendingVenues; track v.venue.id) {
+                <li>
+                  <a [routerLink]="['/admin/venues', v.venue.id]">{{ v.venue.name }}</a>
+                  <span class="muted">{{ v.createdAt | relative }}</span>
+                  <app-person-cell [person]="v.owner" [compact]="true" />
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @if (a.pendingRequests.length) {
+          <div class="att-card">
+            <h3>Javob kutayotgan so‘rovlar: {{ a.pendingRequests.length }}</h3>
+            <ul>
+              @for (b of a.pendingRequests.slice(0, 6); track b.id) {
+                <li>
+                  <a [routerLink]="['/admin/bookings', b.id]"
+                    >{{ b.venue.name }} · {{ b.start | dt: 'short' : b.timeZone }}</a
+                  >
+                  <span class="muted">
+                    yuborilgan {{ b.createdAt | relative }}
+                    @if (b.expiresAt) {
+                      , muddati {{ b.expiresAt | relative }}
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+            <a
+              mat-button
+              routerLink="/admin/bookings"
+              [queryParams]="{
+                status: 'PENDING',
+                allTime: 'true',
+                sort: 'expiresAt',
+                order: 'asc',
+              }"
+            >
+              Hammasi
+            </a>
+          </div>
+        }
+        @if (a.slowOwners.length) {
+          <div class="att-card">
+            <h3>Javob bermayotgan Ownerlar</h3>
+            <ul>
+              @for (o of a.slowOwners; track o.owner.id) {
+                <li>
+                  <app-person-cell [person]="o.owner" [compact]="true" />
+                  <span class="muted">
+                    javobsiz {{ o.requests.expired }} / {{ o.requests.requests }} · e’tiborsizlik
+                    {{ o.requests.ignoreRate ?? '—' }}% · hozir kutmoqda {{ o.pendingNow }}
+                  </span>
+                </li>
+              }
+            </ul>
+            <a mat-button routerLink="/admin/owners" [queryParams]="{ sort: 'ignoreRate' }"
+              >Ownerlar reytingi</a
+            >
+          </div>
+        }
+        @if (a.moderationQueue || a.expiringPremium.length) {
+          <div class="att-card">
+            @if (a.moderationQueue) {
+              <h3>
+                <a routerLink="/admin/reviews" [queryParams]="{ queue: 'true' }"
+                  >Moderatsiya navbati: {{ a.moderationQueue }} ta sharh</a
+                >
+              </h3>
+            }
+            @if (a.expiringPremium.length) {
+              <h3>PREMIUM tugayapti: {{ a.expiringPremium.length }}</h3>
+              <ul>
+                @for (p of a.expiringPremium; track p.venue.id) {
+                  <li>
+                    <a [routerLink]="['/admin/venues', p.venue.id]">{{ p.venue.name }}</a>
+                    <span class="muted">{{ p.endsAt | relative }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
+}
+
+<app-load-state [resource]="overviewRes" [hasData]="!!ov()">
+  @if (kpi(); as k) {
+    <h2 class="section">So‘rovlar va Ownerlar munosabati</h2>
+    <div class="kpis">
+      <app-kpi-card
+        label="So‘rovlar"
+        [value]="k.requests.value"
+        [delta]="k.requests.delta"
+        link="/admin/bookings"
+        [linkQuery]="{ origin: 'REQUEST' }"
+        help="O‘yinchi bot/web orqali yuborgan so‘rovlar"
+      />
+      <app-kpi-card
+        label="Javob berish"
+        [value]="k.responseRate.value"
+        [delta]="k.responseRate.delta"
+        deltaUnit="pp"
+        help="Owner javob bergan so‘rovlar ulushi (tasdiq, rad yoki band)"
+      />
+      <app-kpi-card
+        label="E’tiborsizlik"
+        [value]="k.ignoreRate.value"
+        [delta]="k.ignoreRate.delta"
+        deltaUnit="pp"
+        better="down"
+        link="/admin/owners"
+        help="Owner javob bermay muddati o‘tgan so‘rovlar ulushi"
+      />
+      <app-kpi-card
+        label="Javobsiz qoldi"
+        [value]="k.expired.value"
+        [delta]="k.expired.delta"
+        better="down"
+        link="/admin/bookings"
+        [linkQuery]="{ origin: 'REQUEST', status: 'EXPIRED' }"
+      />
+      <app-kpi-card
+        label="Konversiya"
+        [value]="k.conversion.value"
+        [delta]="k.conversion.delta"
+        deltaUnit="pp"
+        help="Tasdiqlangan / barcha so‘rovlar"
+      />
+      <app-kpi-card
+        label="Javob vaqti (median)"
+        [value]="k.median.value"
+        [delta]="k.median.delta"
+        better="down"
+        [hint]="k.median.hint"
+        help="So‘rovdan Ownerning birinchi qaroriga qadar"
+      />
+    </div>
+
+    @if (ov(); as o) {
+      <div class="now">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <span>
+          Hozir javob kutmoqda: <b>{{ o.pendingNow.total }}</b> ta so‘rov
+          @if (o.pendingNow.expiringSoon) {
+            · <b>{{ o.pendingNow.expiringSoon }}</b> tasining muddati tez orada tugaydi
+          }
+          @if (o.pendingNow.oldestCreatedAt) {
+            · eng eskisi {{ o.pendingNow.oldestCreatedAt | relative }}
+          }
+        </span>
+        <a
+          mat-button
+          routerLink="/admin/bookings"
+          [queryParams]="{ status: 'PENDING', allTime: 'true', sort: 'expiresAt', order: 'asc' }"
+          >Ko‘rish</a
+        >
+      </div>
+    }
+
+    @if (requestsChart(); as c) {
+      <app-chart-card
+        class="wide"
+        title="So‘rovlar kunlar bo‘yicha"
+        subtitle="So‘rov yuborilgan kun, natijasi bo‘yicha"
+        [spec]="c.spec"
+        [table]="c.table"
+        [empty]="c.empty"
+        [height]="300"
+      />
+    }
+
+    <h2 class="section">O‘yinlar, daromad va foydalanuvchilar</h2>
+    <div class="kpis">
+      <app-kpi-card
+        label="O‘yinlar"
+        [value]="k.games.value"
+        [delta]="k.games.delta"
+        [hint]="k.games.hint"
+        help="Tasdiqlangan va o‘ynalgan bandlovlar (o‘yin sanasi bo‘yicha)"
+      />
+      <app-kpi-card
+        label="Daromad (stadionlar)"
+        [value]="k.revenue.value"
+        [delta]="k.revenue.delta"
+        [hint]="k.revenue.hint"
+      />
+      <app-kpi-card
+        label="Kelmadi (NO_SHOW)"
+        [value]="k.noShow.value"
+        [hint]="k.noShow.hint"
+        better="down"
+      />
+      <app-kpi-card
+        label="Yangi foydalanuvchilar"
+        [value]="k.newUsers.value"
+        [delta]="k.newUsers.delta"
+        [hint]="k.newUsers.hint"
+        link="/admin/users"
+      />
+    </div>
+
+    <div class="charts">
+      @if (gamesChart(); as c) {
+        <app-chart-card
+          title="O‘yinlar"
+          subtitle="Kunlik, o‘yin sanasi bo‘yicha"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+      @if (revenueChart(); as c) {
+        <app-chart-card
+          title="Daromad"
+          subtitle="Kunlik, so‘m"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+      @if (usersChart(); as c) {
+        <app-chart-card
+          title="Yangi foydalanuvchilar"
+          subtitle="Kunlik ro‘yxatdan o‘tish"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+      @if (heatChart(); as c) {
+        <app-chart-card
+          title="Gavjum soatlar"
+          subtitle="O‘yinlar: hafta kuni × boshlanish soati"
+          [spec]="c.spec"
+          [table]="c.table"
+          [empty]="c.empty"
+        />
+      }
+    </div>
+
+    @if (ov(); as o) {
+      <h2 class="section">Platforma</h2>
+      <div class="kpis">
+        <app-kpi-card
+          label="Faol stadionlar"
+          [value]="'' + (o.venues.byStatus['APPROVED'] ?? 0)"
+          link="/admin/venues"
+          [linkQuery]="{ status: 'APPROVED' }"
+          [hint]="'Yangi: ' + o.venues.new + ' · PREMIUM: ' + o.venues.premium"
+        />
+        <app-kpi-card
+          label="Ko‘rib chiqilmoqda"
+          [value]="'' + (o.venues.byStatus['PENDING_REVIEW'] ?? 0)"
+          link="/admin/venues"
+          [linkQuery]="{ status: 'PENDING_REVIEW' }"
+        />
+        <app-kpi-card
+          label="Ownerlar"
+          [value]="'' + o.users.owners"
+          link="/admin/owners"
+          [hint]="'Xodimlar: ' + o.users.staff"
+        />
+        <app-kpi-card
+          label="Botni bloklaganlar"
+          [value]="'' + o.users.botBlocked"
+          link="/admin/users"
+          [linkQuery]="{ botBlocked: 'true' }"
+          [hint]="'Admin bloklagan: ' + o.users.blocked"
+          better="down"
+        />
+        <app-kpi-card
+          label="Doimiy bronlar"
+          [value]="'' + o.standing.active"
+          link="/admin/standing"
+          [linkQuery]="{ status: 'ACTIVE' }"
+          [hint]="'Tasdiq kutmoqda: ' + o.standing.pending"
+        />
+        <app-kpi-card
+          label="O‘yinchi qidiryapmiz"
+          [value]="'' + o.lineups.total"
+          link="/admin/lineups"
+          [hint]="
+            'To‘ldi: ' +
+            o.lineups.filled +
+            ' · so‘rov ' +
+            o.lineups.requests +
+            ' / qabul ' +
+            o.lineups.accepted
+          "
+        />
+        <app-kpi-card
+          label="Yangi sharhlar"
+          [value]="'' + o.reviews.new"
+          link="/admin/reviews"
+          [hint]="
+            'O‘rtacha ' +
+            (o.reviews.averageRating ?? '—') +
+            ' ★ · navbatda ' +
+            o.reviews.moderationQueue
+          "
+        />
+      </div>
+    }
+  }
+</app-load-state>
