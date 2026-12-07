@@ -67,3 +67,6 @@ Qoidalar (ESLint `no-restricted-imports` tekshiradi): `features → core, shared
 Statik fayllar (`dist/polya-web/browser`) — istalgan statik hosting yoki API bilan bitta reverse proxy ortida
 (SPA fallback: noma'lum yo'llar → `index.html`). Boshqa domenda bo'lsa: `src/environments/environment.ts`da
 to'liq `apiUrl` va backend'da `WEB_ORIGINS` (CORS). Bot havolasi uchun backend'da `WEB_APP_URL`.
+
+**Vercel:** `vercel.json` `/api/*` ni Render'dagi API'ga yo'naltiradi (bitta domen — CORS kerak emas,
+`apiUrl` nisbiy `/api/v1` qoladi) va SPA fallback beradi. API manzili o'zgarsa — `vercel.json`dagi `destination`.
